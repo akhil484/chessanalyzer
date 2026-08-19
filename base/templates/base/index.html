@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Chess Game Analyzer</title>
+  <style>
+    body {
+      font-family: -apple-system, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      background: #1a1a1a;
+      color: #eee;
+      padding: 0 20px;
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      background: #2a2a2a;
+      color: #eee;
+      border: 1px solid #444;
+      border-radius: 6px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    button {
+      background: #4CAF50;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:disabled { background: #555; cursor: not-allowed; }
+    .move-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 10px;
+      margin: 4px 0;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .Best { background: #1e3a1e; }
+    .Good { background: #2a3a1e; }
+    .Inaccuracy { background: #3a3a1e; }
+    .Mistake { background: #3a2a1e; }
+    .Blunder { background: #3a1e1e; }
+    .tag {
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    #status { color: #aaa; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>♟️ Chess Game Analyzer</h1>
+
+  <label>Chess.com game URL</label>
+  <input type="text" id="gameUrl" placeholder="https://www.chess.com/game/live/123456789">
+
+  <label>...or paste PGN directly</label>
+  <textarea id="pgnInput" rows="4" placeholder="Paste PGN here instead"></textarea>
+
+  <button id="analyzeBtn" onclick="analyzeGame()">Analyze Game</button>
+  <div id="status"></div>
+
+  <div id="results"></div>
+
+  <script>
+    async function analyzeGame() {
+      const btn = document.getElementById("analyzeBtn");
+      const status = document.getElementById("status");
+      const results = document.getElementById("results");
+      const gameUrl = document.getElementById("gameUrl").value.trim();
+      const pgn = document.getElementById("pgnInput").value.trim();
+
+      if (!gameUrl && !pgn) {
+        status.textContent = "Enter a game URL or paste a PGN.";
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = "Analyzing... this can take 30-90 seconds, please wait.";
+      results.innerHTML = "";
+
+      try {
+        const resp = await fetch("/analyze/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ game_url: gameUrl || null, pgn: pgn || null }),
+        });
+
+        const data = await resp.json();
+
+        if (data.error) {
+          status.textContent = "Error: " + data.error;
+          btn.disabled = false;
+          return;
+        }
+
+        status.textContent = `Done. ${data.analysis.length} moves analyzed.`;
+        renderResults(data.analysis);
+      } catch (err) {
+        status.textContent = "Request failed: " + err;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderResults(analysis) {
+      const results = document.getElementById("results");
+      results.innerHTML = analysis.map(m => `
+        <div class="move-row ${m.classification}">
+          <span>${m.move_number}. (${m.player}) played <b>${m.played}</b>
+            ${m.was_best ? "" : ` — best was <b>${m.best}</b>`}
+          </span>
+          <span class="tag">${m.classification}</span>
+        </div>
+      `).join("");
+    }
+  </script>
+</body>
+</html>
